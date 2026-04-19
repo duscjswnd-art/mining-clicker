@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>광산 클릭 게임 - Stage 5</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    height: 100vh;
+    margin: 0;
+    /* 어두운 광산 느낌 배경 */
+    background: linear-gradient(#2c2c2c, #1a1a1a);
+    color: #e0e0e0;
+  }
+  /* 왼쪽 사이드바 */
+  #sidebar {
+    width: 260px;
+    background-color: #3a3a3a;
+    color: #ffffff;
+    padding: 20px;
+    box-sizing: border-box;
+    overflow-y: auto;
+    box-shadow: inset -1px 0 0 rgba(0,0,0,0.5);
+  }
+  #sidebar h2 {
+    margin-top: 0;
+    font-size: 20px;
+    margin-bottom: 10px;
+    color: #ffd700;
+  }
+  #automation-list, #upgrade-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .automation-item, .upgrade-item {
+    background-color: #fff;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    font-size: 14px;
+    /* Darker text for readability on white cards. Use !important to override sidebar color */
+    color: #333 !important;
+  }
+  .automation-item-header, .upgrade-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+    font-weight: bold;
+  }
+  .automation-item button, .upgrade-item button {
+    padding: 4px 8px;
+    font-size: 12px;
+    cursor: pointer;
+    border: none;
+    border-radius: 4px;
+    background-color: #4CAF50;
+    color: #fff;
+  }
+  .automation-item button:disabled, .upgrade-item button:disabled {
+    background-color: #aaa;
+    cursor: not-allowed;
+  }
+  /* 메인 영역 */
+  #main-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 50px;
+  }
+  #money-container {
+    position: relative;
+    font-size: 32px;
+    margin-bottom: 20px;
+    font-weight: bold;
+    color: #ffd700;
+    text-shadow: 0 0 8px rgba(255,215,0,0.6);
+  }
+  #click-button {
+    width: 200px;
+    height: 200px;
+    position: relative;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s ease;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+    overflow: hidden;
+  }
+  /* 클릭 시 버튼이 살짝 줄어듦 */
+  #click-button:active {
+    transform: scale(0.95);
+  }
+
+  /* 광석 종류에 따른 배경 */
+  #click-button.ore-stone {
+    background: radial-gradient(circle at 30% 30%, #6e6e6e, #3a3a3a);
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+  }
+  #click-button.ore-iron {
+    background: linear-gradient(145deg, #8a8f9a, #60656d);
+    box-shadow: 0 0 20px rgba(80,80,90,0.6);
+  }
+  #click-button.ore-gold {
+    background: radial-gradient(circle, #ffd700, #b8860b);
+    box-shadow: 0 0 25px rgba(255,215,0,0.7);
+  }
+  #click-button.ore-diamond {
+    background: radial-gradient(circle, #a5f2f5, #2b8fae);
+    box-shadow: 0 0 25px rgba(0,153,204,0.7);
+  }
+  #click-button.ore-mithril {
+    background: radial-gradient(circle, #b399ff, #5a2fa0);
+    box-shadow: 0 0 25px rgba(140,70,200,0.7);
+  }
+
+  /* 곡괭이 아이콘 */
+  #click-button::after {
+    content: '\2692'; /* pick-like symbol */
+    position: absolute;
+    top: 35%;
+    left: 60%;
+    transform: translate(-50%, -50%);
+    font-size: 50px;
+    color: rgba(255,255,255,0.8);
+    pointer-events: none;
+  }
+  /* 곡괭이 타격 애니메이션 */
+  #click-button.hit::after {
+    animation: pick-hit 0.3s ease;
+  }
+  @keyframes pick-hit {
+    0% { transform: translate(-50%, -50%) rotate(-30deg) scale(1); }
+    50% { transform: translate(-50%, -50%) rotate(10deg) scale(1.15); }
+    100% { transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+  }
+  /* 버튼 흔들림 */
+  #click-button.shake {
+    animation: button-shake 0.3s ease;
+  }
+  @keyframes button-shake {
+    0%, 100% { transform: translate(0, 0); }
+    25% { transform: translate(-2px, 1px); }
+    50% { transform: translate(3px, -2px); }
+    75% { transform: translate(-1px, 2px); }
+  }
+
+  /* 자동화 아이콘 컨테이너 */
+  #automation-icons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+    margin-top: 20px;
+    max-width: 100%;
+  }
+  .automation-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .worker-icon { background: radial-gradient(circle, #e69500, #b46500); }
+  .drill-icon { background: radial-gradient(circle, #7d4a2f, #5a3522); }
+  .excavator-icon { background: radial-gradient(circle, #555555, #2c2c2c); }
+  .laser-icon { background: radial-gradient(circle, #b971f7, #7337b9); }
+  .automation-badge {
+    padding: 2px 6px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 4px;
+    font-size: 12px;
+    color: #fff;
+    margin-left: 4px;
+  }
+
+  /* 피버타임 시 전체 화면 효과 */
+  body.fever {
+    /* 피버 타임의 눈부심을 줄이기 위해 밝기와 채도 값을 낮춰 조정했습니다 */
+    filter: brightness(1.15) saturate(1.2);
+    animation: screen-shake 0.5s;
+  }
+  @keyframes screen-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  /* 알림 애니메이션 */
+  .notification {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translate(-50%, 0);
+    opacity: 1;
+    pointer-events: none;
+    font-size: 16px;
+    animation: fadeMove 1s forwards;
+    white-space: nowrap;
+  }
+  .notification.click {
+    color: #3CB371;
+  }
+  .notification.auto {
+    color: #4169E1;
+  }
+  .notification.upgrade {
+    color: #DAA520;
+  }
+
+  .notification.event {
+    color: #FFD700;
+  }
+
+  /* 랜덤 이벤트로 나타나는 광맥 덩어리 */
+  .random-ore {
+    position: fixed;
+    background-color: gold;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    box-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
+    cursor: pointer;
+    z-index: 1000;
+    animation: pulse 1s infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.2); }
+  }
+
+  /* 이벤트 오버레이 */
+  #event-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    /* 연출이 너무 쨍하지 않도록 황금색 오버레이의 투명도를 낮췄습니다 */
+    background-color: rgba(255, 215, 0, 0.2);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
+    pointer-events: none;
+    color: #333;
+    font-size: 32px;
+    font-weight: bold;
+    text-shadow: 1px 1px 2px #fff;
+  }
+  @keyframes fadeMove {
+    from {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    to {
+      opacity: 0;
+      transform: translate(-50%, -30px);
+    }
+  }
+</style>
+</head>
+<body>
+  <div id="sidebar">
+    <h2>자동화</h2>
+    <div id="automation-list"></div>
+    <h2>업그레이드</h2>
+    <div id="upgrade-list"></div>
+  </div>
+  <div id="main-area">
+    <div id="money-container">
+      <div id="money-display">돈: 0</div>
+    </div>
+    <div id="click-button" class="ore-stone">광석 클릭</div>
+    <!-- 자동화 장치 아이콘 표시 영역 -->
+    <div id="automation-icons"></div>
+  </div>
+  <script>
+    // 저장 키
+    const SAVE_KEY = 'miningClickerSave';
+
+    // 자동화 정의: 이름, 기본 비용, 기본 생산량, 성장률
+    const automationDefinitions = [
+      { id: 'worker', name: '인부', baseCost: 100, baseProduction: 1, growth: 1.3 },
+      { id: 'drill', name: '드릴', baseCost: 500, baseProduction: 5, growth: 1.3 },
+      { id: 'excavator', name: '굴착기', baseCost: 2500, baseProduction: 20, growth: 1.3 },
+      { id: 'laser', name: '레이저', baseCost: 10000, baseProduction: 100, growth: 1.3 }
+    ];
+
+    // 업그레이드 정의: 이름, 비용, 설명, 효과
+    const upgradeDefinitions = [
+      { id: 'stone_upgrade', name: '돌 업그레이드', cost: 1000, description: '인부 효율 2배', effect: function() { gameState.autoEfficiency *= 2; } },
+      { id: 'iron_upgrade', name: '철 업그레이드', cost: 5000, description: '모든 자동화 효율 1.5배', effect: function() { gameState.autoEfficiency *= 1.5; } },
+      { id: 'gold_upgrade', name: '금 업그레이드', cost: 20000, description: '클릭 효율 2배', effect: function() { gameState.clickEfficiency *= 2; } }
+    ];
+
+    // 기본 게임 상태
+    const defaultState = {
+      money: 0,
+      baseClickValue: 1,
+      autoEfficiency: 1,
+      clickEfficiency: 1,
+      automations: {},
+      upgrades: {}
+    };
+
+    // 게임 상태 (실행 중 값이 저장됨)
+    let gameState = {};
+
+    // 이벤트 관련 변수
+    let eventActive = false;
+    let eventClickMultiplier = 1;
+    let eventAutoMultiplier = 1;
+    let eventTimeout = null;
+
+    // 초기 자동화, 업그레이드 상태 설정
+    function initializeDefaults() {
+      // deep clone default
+      gameState = JSON.parse(JSON.stringify(defaultState));
+      automationDefinitions.forEach(def => {
+        gameState.automations[def.id] = { count: 0, cost: def.baseCost };
+      });
+      upgradeDefinitions.forEach(def => {
+        gameState.upgrades[def.id] = { purchased: false };
+      });
+    }
+
+    // 저장 불러오기
+    function loadGame() {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return;
+      try {
+        const saved = JSON.parse(raw);
+        if (saved) {
+          // merge saved values into gameState
+          gameState.money = saved.money ?? gameState.money;
+          gameState.baseClickValue = saved.baseClickValue ?? gameState.baseClickValue;
+          gameState.autoEfficiency = saved.autoEfficiency ?? gameState.autoEfficiency;
+          gameState.clickEfficiency = saved.clickEfficiency ?? gameState.clickEfficiency;
+          // load automations counts and cost
+          for (const def of automationDefinitions) {
+            if (saved.automations && saved.automations[def.id]) {
+              gameState.automations[def.id].count = saved.automations[def.id].count;
+              gameState.automations[def.id].cost = saved.automations[def.id].cost;
+            }
+          }
+          // load upgrades purchased
+          for (const def of upgradeDefinitions) {
+            if (saved.upgrades && saved.upgrades[def.id]) {
+              gameState.upgrades[def.id].purchased = saved.upgrades[def.id].purchased;
+              // if purchased, apply effect on load
+              if (saved.upgrades[def.id].purchased) {
+                def.effect();
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Failed to parse saved game', e);
+      }
+    }
+
+    // 게임 상태 저장
+    function saveGame() {
+      const toSave = {
+        money: gameState.money,
+        baseClickValue: gameState.baseClickValue,
+        autoEfficiency: gameState.autoEfficiency,
+        clickEfficiency: gameState.clickEfficiency,
+        automations: {},
+        upgrades: {}
+      };
+      automationDefinitions.forEach(def => {
+        toSave.automations[def.id] = {
+          count: gameState.automations[def.id].count,
+          cost: gameState.automations[def.id].cost
+        };
+      });
+      upgradeDefinitions.forEach(def => {
+        toSave.upgrades[def.id] = {
+          purchased: gameState.upgrades[def.id].purchased
+        };
+      });
+      localStorage.setItem(SAVE_KEY, JSON.stringify(toSave));
+    }
+
+    // 저장 요청을 일정 시간 간격으로 묶어서 처리하는 함수
+    // 너무 자주 localStorage에 쓰면 렉이 발생할 수 있어 이를 개선합니다
+    let saveTimerId = null;
+    function requestSave() {
+      // 기존 예약된 저장이 있으면 취소
+      if (saveTimerId !== null) {
+        clearTimeout(saveTimerId);
+      }
+      // 2초 후에 저장을 실행하도록 예약
+      saveTimerId = setTimeout(() => {
+        saveGame();
+        saveTimerId = null;
+      }, 2000);
+    }
+
+    // 광석 종류(등급) 갱신: 현재 돈에 따라 클래스 변경
+    function updateOreClass() {
+      const btn = document.getElementById('click-button');
+      if (!btn) return;
+      btn.classList.remove('ore-stone', 'ore-iron', 'ore-gold', 'ore-diamond', 'ore-mithril');
+      const money = gameState.money;
+      let cls = 'ore-stone';
+      if (money >= 100000) {
+        cls = 'ore-mithril';
+      } else if (money >= 50000) {
+        cls = 'ore-diamond';
+      } else if (money >= 20000) {
+        cls = 'ore-gold';
+      } else if (money >= 5000) {
+        cls = 'ore-iron';
+      }
+      btn.classList.add(cls);
+    }
+
+    // 자동화 장치 아이콘 렌더링: 각 장치마다 최대 10개의 아이콘을 표시하고, 그 이상은 배지로 표시
+    function renderAutomationIcons() {
+      const container = document.getElementById('automation-icons');
+      if (!container) return;
+      container.innerHTML = '';
+      automationDefinitions.forEach(def => {
+        const info = gameState.automations[def.id];
+        if (!info || info.count <= 0) return;
+        const maxIcons = 10;
+        const count = info.count;
+        const iconsToShow = Math.min(count, maxIcons);
+        for (let i = 0; i < iconsToShow; i++) {
+          const icon = document.createElement('div');
+          icon.classList.add('automation-icon');
+          icon.classList.add(def.id + '-icon');
+          container.appendChild(icon);
+        }
+        if (count > maxIcons) {
+          const badge = document.createElement('div');
+          badge.classList.add('automation-badge');
+          badge.textContent = `${def.name} ×${count}`;
+          container.appendChild(badge);
+        }
+      });
+    }
+
+    function initGame() {
+      initializeDefaults();
+      loadGame();
+      // 클릭 버튼 이벤트 등록
+      const clickButton = document.getElementById('click-button');
+      clickButton.addEventListener('click', handleClick);
+      // UI 생성
+      createAutomationUI();
+      createUpgradeUI();
+      // 자동 생산 시작
+      setInterval(autoMine, 1000);
+      updateUI();
+      // 랜덤 이벤트 스폰 시작
+      // 바로 한 번 스폰하고 이후에는 주기적으로 스폰한다
+      spawnRandomOre();
+      scheduleNextRandomOre();
+    }
+
+    function handleClick() {
+      const amount = gameState.baseClickValue * gameState.clickEfficiency * eventClickMultiplier;
+      gameState.money += amount;
+      showNotification(amount, 'click');
+      // 곡괭이 타격 애니메이션 적용
+      const clickBtn = document.getElementById('click-button');
+      if (clickBtn) {
+        clickBtn.classList.add('hit');
+        // 버튼을 잠깐 흔들림 효과
+        clickBtn.classList.add('shake');
+        setTimeout(() => {
+          clickBtn.classList.remove('hit');
+          clickBtn.classList.remove('shake');
+        }, 300);
+      }
+      updateUI();
+      requestSave();
+    }
+
+    // 자동화 구매
+    function buyAutomation(id) {
+      const def = automationDefinitions.find(d => d.id === id);
+      const info = gameState.automations[id];
+      if (!def || !info) return;
+      if (gameState.money >= info.cost) {
+        gameState.money -= info.cost;
+        info.count += 1;
+        info.cost = Math.floor(info.cost * def.growth);
+        updateUI();
+        requestSave();
+      }
+    }
+
+    // 업그레이드 구매
+    function buyUpgrade(id) {
+      const def = upgradeDefinitions.find(u => u.id === id);
+      const info = gameState.upgrades[id];
+      if (!def || !info) return;
+      if (info.purchased) return;
+      if (gameState.money >= def.cost) {
+        gameState.money -= def.cost;
+        info.purchased = true;
+        def.effect();
+        // 알림 표시
+        showNotification(def.cost, 'upgrade');
+        updateUI();
+        requestSave();
+      }
+    }
+
+    // 자동 생산 계산 및 적용
+    function autoMine() {
+      let total = 0;
+      automationDefinitions.forEach(def => {
+        const info = gameState.automations[def.id];
+        if (info && info.count > 0) {
+          total += info.count * def.baseProduction * gameState.autoEfficiency * eventAutoMultiplier;
+        }
+      });
+      if (total > 0) {
+        gameState.money += total;
+        showNotification(total, 'auto');
+        updateUI();
+        requestSave();
+      }
+    }
+
+    // 자동화 UI 생성
+    function createAutomationUI() {
+      const list = document.getElementById('automation-list');
+      list.innerHTML = '';
+      automationDefinitions.forEach(def => {
+        const item = document.createElement('div');
+        item.className = 'automation-item';
+        const header = document.createElement('div');
+        header.className = 'automation-item-header';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = def.name;
+        const buyButton = document.createElement('button');
+        buyButton.textContent = '구매';
+        buyButton.setAttribute('data-id', def.id);
+        buyButton.addEventListener('click', () => buyAutomation(def.id));
+        header.appendChild(nameSpan);
+        header.appendChild(buyButton);
+        item.appendChild(header);
+        // 세부 정보
+        const details = document.createElement('div');
+        const countSpan = document.createElement('span');
+        countSpan.id = `${def.id}-count`;
+        countSpan.textContent = '0';
+        const prodSpan = document.createElement('span');
+        prodSpan.id = `${def.id}-prod`;
+        prodSpan.textContent = def.baseProduction.toString();
+        const costSpan = document.createElement('span');
+        costSpan.id = `${def.id}-cost`;
+        costSpan.textContent = def.baseCost.toString();
+        details.appendChild(document.createTextNode('수량: '));
+        details.appendChild(countSpan);
+        details.appendChild(document.createTextNode(' | 초당 생산: '));
+        details.appendChild(prodSpan);
+        details.appendChild(document.createTextNode(' | 비용: '));
+        details.appendChild(costSpan);
+        item.appendChild(details);
+        list.appendChild(item);
+      });
+    }
+
+    // 업그레이드 UI 생성
+    function createUpgradeUI() {
+      const list = document.getElementById('upgrade-list');
+      list.innerHTML = '';
+      upgradeDefinitions.forEach(def => {
+        const item = document.createElement('div');
+        item.className = 'upgrade-item';
+        const header = document.createElement('div');
+        header.className = 'upgrade-item-header';
+        const nameSpan = document.createElement('span');
+        nameSpan.textContent = def.name;
+        const buyButton = document.createElement('button');
+        buyButton.textContent = '구매';
+        buyButton.setAttribute('data-id', def.id);
+        buyButton.addEventListener('click', () => buyUpgrade(def.id));
+        header.appendChild(nameSpan);
+        header.appendChild(buyButton);
+        item.appendChild(header);
+        // 세부 정보
+        const details = document.createElement('div');
+        const descSpan = document.createElement('span');
+        descSpan.textContent = def.description;
+        const costSpan = document.createElement('span');
+        costSpan.id = `${def.id}-cost`;
+        costSpan.textContent = def.cost.toString();
+        details.appendChild(descSpan);
+        details.appendChild(document.createTextNode(' | 비용: '));
+        details.appendChild(costSpan);
+        item.appendChild(details);
+        list.appendChild(item);
+      });
+    }
+
+    // UI 업데이트
+    function updateUI() {
+      // 돈
+      document.getElementById('money-display').textContent = `돈: ${formatNumber(gameState.money)}`;
+      // 자동화
+      automationDefinitions.forEach(def => {
+        const info = gameState.automations[def.id];
+        const countEl = document.getElementById(`${def.id}-count`);
+        const costEl = document.getElementById(`${def.id}-cost`);
+        if (countEl) countEl.textContent = info.count.toString();
+        if (costEl) costEl.textContent = formatNumber(info.cost);
+        const button = document.querySelector(`button[data-id="${def.id}"]`);
+        if (button) button.disabled = gameState.money < info.cost;
+      });
+      // 업그레이드
+      upgradeDefinitions.forEach(def => {
+        const info = gameState.upgrades[def.id];
+        const costEl = document.getElementById(`${def.id}-cost`);
+        if (costEl) costEl.textContent = formatNumber(def.cost);
+        const button = document.querySelector(`button[data-id="${def.id}"]`);
+        if (button) button.disabled = info.purchased || gameState.money < def.cost;
+      });
+
+      // 클릭 대상의 광석 클래스 업데이트
+      updateOreClass();
+
+      // 자동화 장치 아이콘 렌더링
+      renderAutomationIcons();
+    }
+
+    // 알림 표시
+    function showNotification(amount, type) {
+      const container = document.getElementById('money-container');
+      const notif = document.createElement('div');
+      notif.classList.add('notification');
+      notif.classList.add(type);
+      notif.textContent = `+${formatNumber(amount)}`;
+      container.appendChild(notif);
+      // 애니메이션이 끝나면 DOM에서 제거하여 메모리 누수를 방지
+      notif.addEventListener('animationend', () => {
+        notif.remove();
+      });
+      setTimeout(() => {
+        notif.remove();
+      }, 1000);
+    }
+
+    // 큰 숫자 단위 포맷팅 함수
+    function formatNumber(num) {
+      if (num >= 1e12) return (num / 1e12).toFixed(1) + 'T';
+      if (num >= 1e9) return (num / 1e9).toFixed(1) + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(1) + 'M';
+      if (num >= 1e3) return (num / 1e3).toFixed(1) + 'K';
+      return num.toString();
+    }
+
+    // 랜덤 이벤트(황금 광맥) 스폰 예약 함수
+    function scheduleNextRandomOre() {
+      const minDelay = 20000; // 최소 20초
+      const maxDelay = 45000; // 최대 45초
+      const delay = Math.floor(minDelay + Math.random() * (maxDelay - minDelay));
+      setTimeout(() => {
+        spawnRandomOre();
+        scheduleNextRandomOre();
+      }, delay);
+    }
+
+    // 화면에 광맥 덩어리 생성
+    function spawnRandomOre() {
+      const size = 40;
+      const height = window.innerHeight - size;
+      const width = window.innerWidth - size;
+      const ore = document.createElement('div');
+      ore.className = 'random-ore';
+      const top = Math.random() * height;
+      const left = Math.random() * width;
+      ore.style.top = top + 'px';
+      ore.style.left = left + 'px';
+      ore.addEventListener('click', () => handleRandomOreClick(ore));
+      document.body.appendChild(ore);
+      // 10초 후 자동 제거
+      setTimeout(() => {
+        if (ore.parentNode) ore.remove();
+      }, 10000);
+    }
+
+    // 광맥 클릭 시 처리
+    function handleRandomOreClick(oreEl) {
+      if (oreEl.parentNode) oreEl.remove();
+      const rand = Math.random();
+      if (rand < 0.33) {
+        // 현재 돈의 10% 지급
+        const reward = gameState.money * 0.1;
+        gameState.money += reward;
+        showNotification(reward, 'event');
+        updateUI();
+        requestSave();
+      } else if (rand < 0.66) {
+        startEvent('double_click');
+      } else {
+        startEvent('boost_auto');
+      }
+    }
+
+    // 이벤트 시작
+    function startEvent(type) {
+      if (eventActive) return;
+      eventActive = true;
+      const overlay = document.getElementById('event-overlay');
+      const messageEl = document.getElementById('event-message');
+      if (type === 'double_click') {
+        eventClickMultiplier = 2;
+        messageEl.textContent = '클릭 2배! 피버타임!';
+      } else if (type === 'boost_auto') {
+        eventAutoMultiplier = 7;
+        messageEl.textContent = '자동화 7배! 피버타임!';
+      } else {
+        eventClickMultiplier = 2;
+        messageEl.textContent = '클릭 2배! 피버타임!';
+      }
+      overlay.style.display = 'flex';
+      eventTimeout = setTimeout(endEvent, 60000);
+
+      // 전체 화면 효과 (피버타임) 적용
+      document.body.classList.add('fever');
+    }
+
+    // 이벤트 종료
+    function endEvent() {
+      eventActive = false;
+      eventClickMultiplier = 1;
+      eventAutoMultiplier = 1;
+      const overlay = document.getElementById('event-overlay');
+      overlay.style.display = 'none';
+      if (eventTimeout) {
+        clearTimeout(eventTimeout);
+        eventTimeout = null;
+      }
+
+      // 피버타임 효과 해제
+      document.body.classList.remove('fever');
+    }
+
+    window.addEventListener('DOMContentLoaded', initGame);
+  </script>
+  <!-- 이벤트 오버레이 및 메시지 -->
+  <div id="event-overlay">
+    <span id="event-message"></span>
+  </div>
+</body>
+</html>
